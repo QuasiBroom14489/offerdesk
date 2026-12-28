@@ -22,6 +22,7 @@ import {
   NewApplication,
   NewCompany,
   NewContact,
+  NewSentEmail,
   NewView,
   ReadScreenshots,
   Status,
@@ -398,6 +399,25 @@ export function buildServer(base: Offerdesk, opts: ServerOptions = {}): FastifyI
 
   app.post('/api/responses', async (req, reply) => {
     return reply.status(201).send(await req.desk.logResponse(ResponseBody.parse(req.body)));
+  });
+
+  // ── sent emails (ADR 0012) ────────────────────────────────────────────────
+  app.get('/api/emails', async (req) => req.desk.emails.list());
+
+  app.post('/api/emails', async (req, reply) => {
+    const { email, created } = await req.desk.saveEmail(NewSentEmail.parse(req.body));
+    return reply.status(created ? 201 : 200).send(email);
+  });
+
+  app.get('/api/emails/:id', async (req) => {
+    const { id } = IdParams.parse(req.params);
+    return req.desk.emails.get(id);
+  });
+
+  app.delete('/api/emails/:id', async (req, reply) => {
+    const { id } = IdParams.parse(req.params);
+    await req.desk.emails.remove(id);
+    return reply.status(204).send();
   });
 
   // ── connections (ADR 0007) ────────────────────────────────────────────────

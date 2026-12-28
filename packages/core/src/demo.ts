@@ -236,6 +236,20 @@ export async function seedDemo(desk: Offerdesk, now: number = Date.now()): Promi
     summary: 'Followed up after info session',
     at: ago(10),
   });
+  await desk.saveEmail({
+    to: 'sam@meridianbank.example',
+    contactId: sam.id,
+    subject: 'Meridian Bank data internships',
+    sentAt: ago(10),
+    body: `Hi Sam,
+
+It was good to meet you at the info session. I'm looking for a summer 2027 internship in data analytics, and the fraud reporting work you described at Meridian Bank stood out to me.
+
+Would you have 15 minutes for a quick call, or could you point me to the intern coordinator?
+
+Thank you,
+Alex Rivera`,
+  });
   await desk.logOutreach({
     contactId: jun.id,
     channel: 'linkedin',

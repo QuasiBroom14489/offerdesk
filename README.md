@@ -121,6 +121,7 @@ pnpm lint        # biome
 - [x] Capture a posting from pasted screenshots in the dashboard
 - [x] Table builder, saved views, CSV / Excel export
 - [x] Companies: a target list with fit, why it's relevant, and what to pitch
+- [x] Emails: the full text of what you sent, and a new one written from any of them
 - [ ] Google Sheets push (with the Google connector)
 - [ ] Documents library and Google Drive connector
 - [ ] Resume studio: bullet bank, Claude tailoring, one-page PDF check

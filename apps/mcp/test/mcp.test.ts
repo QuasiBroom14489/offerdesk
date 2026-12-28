@@ -55,6 +55,25 @@ describe('MCP server', () => {
     expect((await call('company_context', { company: 'Nobody' })).isError).toBe(true);
   });
 
+  it('saves a sent email and reads it back', async () => {
+    const args = {
+      to: 'dana@acme.example',
+      subject: 'Acme internships',
+      body: 'Hi Dana,\n\nA phrase to find.',
+      sentAt: '2026-12-01T15:00:00Z',
+      externalId: 'm1',
+      person: { name: 'Dana Reyes', company: 'Acme' },
+    };
+    expect((await call('save_email', args)).content[0]?.text).toMatch(
+      /^Saved: 2026-12-01 to Dana Reyes, Acme: Acme internships/,
+    );
+    expect((await call('save_email', args)).content[0]?.text).toMatch(/^Already saved/);
+    const [email] = await desk.emails.list();
+    expect((await call('list_emails', { query: 'phrase' })).content[0]?.text).toContain(email?.id);
+    expect((await call('list_emails', { query: 'zzz' })).content[0]?.text).toContain('No saved');
+    expect((await call('get_email', { id: email?.id })).content[0]?.text).toContain(args.body);
+  });
+
   it('captures a posting from the screen, flagged, and reports duplicates', async () => {
     const args = {
       company: 'Northwind Analytics',

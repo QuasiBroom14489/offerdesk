@@ -17,12 +17,14 @@ import type {
   NewApplication,
   NewCompany,
   NewContact,
+  NewSentEmail,
   NewView,
   PostingImage,
   Report,
   SavedView,
   ScreenshotMode,
   ScreenshotRead,
+  SentEmail,
   Status,
   ViewPatch,
   ViewSpec,
@@ -199,6 +201,23 @@ export const useLogResponse = () =>
       channel: ResponseChannel;
       summary?: string;
     }) => request<AnyEvent>('POST', '/api/responses', body),
+    onSuccess: invalidateAll,
+  });
+
+// ── sent emails (ADR 0012) ─────────────────────────────────────────────────
+
+export const useEmails = () =>
+  useQuery({ queryKey: ['emails'], queryFn: () => request<SentEmail[]>('GET', '/api/emails') });
+
+export const useSaveEmail = () =>
+  useMutation({
+    mutationFn: (body: NewSentEmail) => request<SentEmail>('POST', '/api/emails', body),
+    onSuccess: invalidateAll,
+  });
+
+export const useDeleteEmail = () =>
+  useMutation({
+    mutationFn: (id: string) => request<void>('DELETE', `/api/emails/${id}`),
     onSuccess: invalidateAll,
   });
 

@@ -241,6 +241,23 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE companies ADD COLUMN context     TEXT;
   ALTER TABLE companies ADD COLUMN updated_at  INTEGER;
   `,
+  // v11 — the full text of sent emails, to write new ones from (ADR 0012).
+  `
+  CREATE TABLE emails (
+    id           TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    contact_id   TEXT REFERENCES contacts(id),
+    to_address   TEXT NOT NULL,
+    cc           TEXT NOT NULL DEFAULT '[]',
+    subject      TEXT NOT NULL,
+    body         TEXT NOT NULL,
+    sent_at      INTEGER NOT NULL,
+    external_id  TEXT,
+    created_at   INTEGER NOT NULL
+  );
+  CREATE INDEX idx_emails_sent ON emails(workspace_id, sent_at);
+  CREATE UNIQUE INDEX idx_emails_external ON emails(workspace_id, external_id);
+  `,
 ];
 
 /** A value SQLite can bind. */

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Link, Route, Switch, useLocation } from 'wouter';
+import { Link, Route, Switch, useLocation, useSearch } from 'wouter';
 import { AccountButton } from './components/Auth';
 import { CommandPalette } from './components/CommandPalette';
 import { NewApplicationDialog } from './components/NewApplicationDialog';
@@ -11,6 +11,7 @@ import { Autofill } from './pages/Autofill';
 import { Board } from './pages/Board';
 import { Companies, CompanyPage } from './pages/Companies';
 import { Documents } from './pages/Documents';
+import { ComposeEmail, EmailPage, Emails } from './pages/Emails';
 import { Home } from './pages/Home';
 import { People, Person } from './pages/People';
 import { Settings } from './pages/Settings';
@@ -21,6 +22,7 @@ const NAV = [
   { path: '/applications', label: 'Applications', key: 'A' },
   { path: '/companies', label: 'Companies', key: 'C' },
   { path: '/people', label: 'People', key: 'P' },
+  { path: '/emails', label: 'Emails', key: 'E' },
   { path: '/autofill', label: 'Autofill', key: 'F' },
   { path: '/documents', label: 'Documents', key: 'D' },
   { path: '/settings', label: 'Settings', key: 'S' },
@@ -28,6 +30,7 @@ const NAV = [
 
 export function App() {
   const [location, navigate] = useLocation();
+  const search = useSearch();
   const [palette, setPalette] = useState(false);
   const [newApp, setNewApp] = useState(false);
   const [newContact, setNewContact] = useState(false);
@@ -43,6 +46,7 @@ export function App() {
       'g a': () => navigate('/applications'),
       'g c': () => navigate('/companies'),
       'g p': () => navigate('/people'),
+      'g e': () => navigate('/emails'),
       'g f': () => navigate('/autofill'),
       'g d': () => navigate('/documents'),
       'g s': () => navigate('/settings'),
@@ -108,6 +112,9 @@ export function App() {
           <Route path="/companies/:id">{(p) => <CompanyPage id={p.id} />}</Route>
           <Route path="/people" component={() => <People onNew={openNewContact} />} />
           <Route path="/people/:id">{(p) => <Person id={p.id} />}</Route>
+          <Route path="/emails" component={Emails} />
+          <Route path="/emails/new">{() => <ComposeEmail key={search} />}</Route>
+          <Route path="/emails/:id">{(p) => <EmailPage id={p.id} />}</Route>
           <Route path="/autofill" component={Autofill} />
           <Route path="/documents" component={Documents} />
           <Route path="/settings" component={Settings} />

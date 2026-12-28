@@ -21,6 +21,7 @@ import {
   FLAGS,
   type Report,
   type SavedView,
+  type SentEmail,
   STATUS_LABELS,
   STATUSES,
 } from '@offerdesk/shared';
@@ -88,6 +89,11 @@ function companyLine(c: CompanySummary): string {
   );
   if (c.contactCount) bits.push(plural(c.contactCount, 'contact'));
   return `${c.name} (${bits.join(' · ')}) [${c.id}]`;
+}
+
+function emailLine(e: SentEmail): string {
+  const who = [e.contactName ?? e.to, e.companyName].filter(Boolean).join(', ');
+  return `${isoDate(e.sentAt)} to ${who}: ${e.subject || '(no subject)'} [id ${e.id}]`;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -573,6 +579,75 @@ export function createServer(desk: Offerdesk): McpServer {
   );
 
   server.registerTool(
+    'save_email',
+    {
+      title: 'Save a sent email',
+      description:
+        'Keep the full text of an email the user already sent, so a new one can be written from it. Also logs the outreach (unless already logged at that time) and finds the person by address, or adds them from `person`. Copy the address, subject and body exactly from the sent message, without quoted replies; pass the mail message id as externalId so it is never saved twice. This does not send anything.',
+      inputSchema: {
+        to: z.string().email(),
+        cc: z.array(z.string().email()).optional(),
+        subject: z.string().optional(),
+        body: z.string().min(1),
+        sentAt: z.string().datetime({ offset: true }).describe('ISO date and time it was sent'),
+        contactId: z.string().optional(),
+        person: z
+          .object({
+            name: z.string().min(1),
+            company: z.string().optional(),
+            title: z.string().optional(),
+            howMet: z.string().optional(),
+          })
+          .optional()
+          .describe('Who it went to, used only when nobody has that address yet'),
+        externalId: z.string().optional(),
+      },
+      annotations: ADD,
+    },
+    safe(async ({ sentAt, ...args }) => {
+      const { email, created } = await desk.saveEmail({ ...args, sentAt: Date.parse(sentAt) });
+      return reply(`${created ? 'Saved' : 'Already saved'}: ${emailLine(email)}`);
+    }),
+  );
+
+  server.registerTool(
+    'list_emails',
+    {
+      title: 'List sent emails',
+      description:
+        'Emails the user has sent, newest first, optionally matching a person, company, subject or phrase. Read one in full with get_email.',
+      inputSchema: { query: z.string().optional() },
+      annotations: READ,
+    },
+    safe(async ({ query }) => {
+      const q = query?.trim().toLowerCase();
+      const emails = (await desk.emails.list()).filter(
+        (e) =>
+          !q ||
+          `${e.contactName ?? ''} ${e.companyName ?? ''} ${e.to} ${e.subject} ${e.body}`
+            .toLowerCase()
+            .includes(q),
+      );
+      return reply(emails.length ? emails.map(emailLine).join('\n') : 'No saved emails match.');
+    }),
+  );
+
+  server.registerTool(
+    'get_email',
+    {
+      title: 'Read a sent email',
+      description:
+        'The full text of one saved email. Read this before drafting a similar one, and keep the wording the user chose.',
+      inputSchema: { id: z.string() },
+      annotations: READ,
+    },
+    safe(async ({ id }) => {
+      const e = await desk.emails.get(id);
+      return reply(`${emailLine(e)}\nTo: ${e.to}\nSubject: ${e.subject}\n\n${e.body}`);
+    }),
+  );
+
+  server.registerTool(
     'log_response',
     {
       title: 'Log a reply',
@@ -655,6 +730,8 @@ export const AUTO_APPROVABLE_TOOLS = [
   'capture_posting',
   'list_companies',
   'company_context',
+  'list_emails',
+  'get_email',
 ] as const;
 
 function slug(name: string): string {

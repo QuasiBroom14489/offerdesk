@@ -21,13 +21,16 @@ import {
   NewApplication,
   type NewCompany,
   NewContact,
+  NewSentEmail,
   type PipelineStats,
   type PostingDraft,
   ReadScreenshots,
   type Report,
   type ScreenshotMode,
   type ScreenshotRead,
+  type SentEmail,
   type Status,
+  unwrapText,
   ViewSpec,
   type ViewSpecInput,
 } from '@offerdesk/shared';
@@ -47,6 +50,7 @@ import { isoDate } from './dates.js';
 import { type Db, openDb } from './db.js';
 import { foldApplication, followUpsDue, groupBy, pipelineStats } from './derive.js';
 import { Documents, foldAttachments } from './documents.js';
+import { Emails } from './emails.js';
 import { NotFoundError, UnavailableError } from './errors.js';
 import { EventLog } from './events.js';
 import { fileStoreFromEnv } from './files/index.js';
@@ -150,6 +154,8 @@ export class Offerdesk {
   readonly connections: Connections;
   readonly views: Views;
   readonly documents: Documents;
+  /** The text of sent emails; save them with `saveEmail` (ADR 0012). */
+  readonly emails: Emails;
   readonly google: GoogleService;
   readonly viewSheets: ViewSheets;
   /** Screenshot readings waiting for the owner's reader; null without file storage (ADR 0009). */
@@ -171,6 +177,7 @@ export class Offerdesk {
     this.connections = new Connections(db, this.workspaceId, this.now);
     this.views = new Views(db, this.workspaceId, this.now);
     this.documents = new Documents(db, this.workspaceId, this.events, opts.files ?? null, this.now);
+    this.emails = new Emails(db, this.workspaceId);
     this.viewSheets = new ViewSheets(db, this.workspaceId);
     this.screenshotQueue = opts.files
       ? new ScreenshotQueue(db, this.workspaceId, opts.files, this.now)
@@ -715,6 +722,80 @@ export class Offerdesk {
       payload: { channel: input.channel, summary: input.summary },
       ts: input.at ?? this.now(),
     })) as AnyEvent;
+  }
+
+  // ── sent emails (ADR 0012) ───────────────────────────────────────────────
+
+  /**
+   * Keep an email the user sent. In one step: find or add the person it went
+   * to, store the text, and log the outreach unless it's already on record.
+   * Saving the same message again (by `externalId`) returns the first copy.
+   */
+  async saveEmail(input: NewSentEmail): Promise<{ email: SentEmail; created: boolean }> {
+    const e = NewSentEmail.parse(input);
+    return this.db.transaction(async () => {
+      const existing = e.externalId ? await this.emails.byExternalId(e.externalId) : null;
+      if (existing) return { email: existing, created: false };
+
+      const now = this.now();
+      const sentAt = e.sentAt ?? now;
+      const contactId = await this.emailContact(e);
+      const id = await this.emails.insert({
+        contactId,
+        to: e.to,
+        cc: e.cc,
+        subject: e.subject,
+        body: unwrapText(e.body),
+        sentAt,
+        externalId: e.externalId ?? null,
+        createdAt: now,
+      });
+      if (contactId && e.logOutreach) {
+        const logged = (await this.events.forContact(contactId)).some(
+          (ev) =>
+            ev.kind === 'outreach.sent' &&
+            ev.payload.channel === 'email' &&
+            Math.abs(ev.ts - sentAt) < 60_000,
+        );
+        if (!logged) {
+          await this.logOutreach({
+            contactId,
+            channel: 'email',
+            summary: e.subject || undefined,
+            at: sentAt,
+          });
+        }
+      }
+      return { email: await this.emails.get(id), created: true };
+    });
+  }
+
+  /** The person an email went to: the one given, else by address, else a new one. */
+  private async emailContact(e: {
+    to: string;
+    contactId?: string | null;
+    person?: Omit<NewContact, 'email'> | null;
+  }): Promise<string | null> {
+    if (e.contactId) {
+      const contact = await this.getContact(e.contactId);
+      // Now we know their address; never overwrite one that's already there.
+      if (!contact.email) {
+        await this.db.run(
+          'UPDATE contacts SET email = ? WHERE workspace_id = ? AND id = ?',
+          e.to,
+          this.workspaceId,
+          contact.id,
+        );
+      }
+      return contact.id;
+    }
+    const known = await this.db.get<{ id: string }>(
+      'SELECT id FROM contacts WHERE workspace_id = ? AND email = ? COLLATE NOCASE',
+      this.workspaceId,
+      e.to,
+    );
+    if (known) return known.id;
+    return e.person ? (await this.addContact({ ...e.person, email: e.to })).id : null;
   }
 
   // ── dashboard reads ──────────────────────────────────────────────────────

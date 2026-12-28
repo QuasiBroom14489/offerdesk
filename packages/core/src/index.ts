@@ -13,6 +13,7 @@ export {
   pipelineStats,
 } from './derive.js';
 export { Documents, foldAttachments } from './documents.js';
+export { Emails } from './emails.js';
 export { ConflictError, NotFoundError, UnavailableError } from './errors.js';
 export { EventLog } from './events.js';
 export * from './files/index.js';

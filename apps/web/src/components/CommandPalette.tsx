@@ -37,6 +37,8 @@ export function CommandPalette({
       { id: 'board', label: 'Go to Board', hint: 'G B', run: go('/board') },
       { id: 'table', label: 'Go to All applications', hint: 'G A', run: go('/applications') },
       { id: 'people', label: 'Go to People', hint: 'G P', run: go('/people') },
+      { id: 'emails', label: 'Go to Emails', hint: 'G E', run: go('/emails') },
+      { id: 'new-email', label: 'Write an email', run: go('/emails/new') },
       { id: 'documents', label: 'Go to Documents', hint: 'G D', run: go('/documents') },
       { id: 'settings', label: 'Go to Settings', hint: 'G S', run: go('/settings') },
       ...(apps.data ?? []).map((a) => ({

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { useApplications, useContact, useContacts } from '../api';
+import { useApplications, useContact, useContacts, useEmails } from '../api';
 import { buttonClass, inputClass } from '../components/Dialog';
 import { LogTouchForm } from '../components/LogTouchForm';
 import { Timeline } from '../components/Timeline';
 import { relativeDays } from '../format';
+import { EmailList } from './Emails';
 import { ServerDown } from './Home';
 
 export function People({ onNew }: { onNew: () => void }) {
@@ -78,10 +79,12 @@ export function People({ onNew }: { onNew: () => void }) {
 export function Person({ id }: { id: string }) {
   const { data: c, isPending, error } = useContact(id);
   const apps = useApplications();
+  const emails = useEmails();
 
   if (isPending) return <p className="text-faint">Loading…</p>;
   if (error) return <ServerDown message={error.message} />;
 
+  const sent = (emails.data ?? []).filter((e) => e.contactId === id);
   const atCompany = (apps.data ?? []).filter((a) => a.companyId === c.companyId);
 
   return (
@@ -116,6 +119,19 @@ export function Person({ id }: { id: string }) {
           <section>
             <h2 className="mb-3 text-sm font-medium text-muted">Log a conversation</h2>
             <LogTouchForm contactId={id} />
+          </section>
+          <section>
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-medium text-muted">Emails you sent</h2>
+              <Link href={`/emails/new?to=${id}`} className="text-sm text-muted hover:text-fg">
+                Write an email
+              </Link>
+            </div>
+            {sent.length ? (
+              <EmailList emails={sent} />
+            ) : (
+              <p className="text-sm text-faint">None saved yet.</p>
+            )}
           </section>
           <section>
             <h2 className="mb-4 text-sm font-medium text-muted">History</h2>

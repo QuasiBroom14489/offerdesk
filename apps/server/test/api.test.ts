@@ -43,6 +43,27 @@ describe('REST API', () => {
     ]);
   });
 
+  it('saves, lists and deletes a sent email', async () => {
+    const payload = {
+      to: 'dana@acme.example',
+      subject: 'Hello',
+      body: 'Hi Dana,',
+      externalId: 'm1',
+      person: { name: 'Dana Reyes', company: 'Acme' },
+    };
+    const first = await app.inject({ method: 'POST', url: '/api/emails', payload });
+    expect(first.statusCode).toBe(201);
+    const again = await app.inject({ method: 'POST', url: '/api/emails', payload });
+    expect(again.statusCode).toBe(200);
+    const url = `/api/emails/${first.json().id}`;
+    expect((await app.inject({ method: 'GET', url })).json()).toMatchObject({ body: 'Hi Dana,' });
+    expect((await app.inject({ method: 'GET', url: '/api/emails' })).json()).toHaveLength(1);
+    expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(204);
+    expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
+    const bad = await app.inject({ method: 'POST', url: '/api/emails', payload: { to: 'x' } });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it('adds, edits and reads a company by id or name', async () => {
     const created = await app.inject({
       method: 'POST',
